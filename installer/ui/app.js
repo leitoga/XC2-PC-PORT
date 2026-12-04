@@ -1,0 +1,828 @@
+/* Xenoblade Chronicles 2 Switch 2 Edition — Installer UI Logic */
+
+const I18N = {
+  es: {
+    subtitle: "Switch 2 Edition · Instalador y Lanzador Linux",
+    check_upd: "Actualizar",
+    update_now: "Actualizar ahora",
+    open_folder: "Carpeta",
+    close: "Cerrar",
+    tab_install: "Instalar",
+    tab_play: "Jugar",
+    tab_mods: "Mods",
+    tab_saves: "Saves",
+    tab_settings: "Ajustes",
+    sec_mods: "Gestor de Mods (run/mods)",
+    import_mod_zip: "Importar .zip",
+    import_mod_dir: "Importar Carpeta",
+    open_mods_dir: "Abrir mods/",
+    refresh: "Actualizar",
+    mods_empty: "No hay mods instalados todavía.",
+    mods_hint: "Tocá un mod para activarlo o desactivarlo. Los cambios se ven al volver a abrir el juego.",
+    mod_ed_base: "Juego base", mod_ed_torna: "DLC · Torna", mod_ed_both: "Juego base + DLC", mod_ed_other: "Otros",
+    mod_base_skin: "Skin base", mod_new_style: "New Style", mod_no_char: "Sin personaje",
+    mod_on: "Activo", mod_off: "Apagado", mod_add_img: "Subir imagen", mod_edit: "Editar",
+    mod_f_game: "Para", mod_f_char: "Personaje", mod_f_skin: "Skin que reemplaza", mod_files: "archivos",
+    mod_change_img: "Cambiar imagen", mod_del_img: "Quitar imagen", mod_del: "Eliminar mod", mod_del_sure: "¿Seguro? Eliminar", mod_save: "Guardar", mod_cancel: "Cancelar",
+    mod_turned_off: "Se apagaron para que no se pisen: ", mod_imported: "Mod importado (apagado): ", mod_deleted: "Mod eliminado: ",
+    sec_saves: "Gestor de Partidas y Backups",
+    active_save: "Partida activa",
+    create_backup: "Crear Backup",
+    import_save: "Importar Save",
+    open_save_dir: "Abrir save/",
+    sec_xc2_editor: "Editor de Save XC2 (bf2savefile.sav)",
+    ed_money: "Dinero (Gold)",
+    ed_common: "Cristales Comunes",
+    ed_rare: "Cristales Raros",
+    ed_legendary: "Cristales Legendarios",
+    ed_overdrive: "Protocolos Overdrive",
+    save_edits: "Guardar en Save",
+    sec_backups: "Copias de Seguridad (.zip)",
+    backups_empty: "Todavía no hay backups creados.",
+    sec_source: "Origen del Dump (Tu copia legal)",
+    source_type: "Formato del dump",
+    mode_dir: "Carpeta extraída",
+    source_path: "Archivo .nup o carpeta",
+    dest_path: "Carpeta de instalación",
+    browse: "Examinar",
+    force_rebuild: "Forzar recompilación completa (ignorar caché)",
+    sec_pipeline: "Pipeline de Instalación (Reanudable)",
+    step_extract: "1. Extraer Dump (ExeFS + RomFS)",
+    step_lift: "2. Traducir Binarios ARM64 + Hooks del Port",
+    step_compile: "3. Compilar C++ y Enlazar Runtime DLSS 4",
+    step_prepare: "4. Preparar Shaders (12,139 SPIR-V) y Recursos",
+    ready: "Listo para instalar o verificar el port.",
+    sec_launch: "Listo para Jugar — Port Nativo Linux",
+    install_state: "Estado de la instalación",
+    shader_cache: "Caché de Shaders SPIR-V validados",
+    desktop_shortcut: "Acceso directo en el menú (.desktop)",
+    create_shortcut: "Crear Acceso",
+    in_game_menu: "Menú de opciones dentro del juego",
+    sec_display: "Pantalla, Idioma, DLSS 4 y FSR 3.1",
+    upscaler_lbl: "Reescalador (NVIDIA / AMD / Intel)",
+    dlss_preset_lbl: "Preset del modelo DLSS 4",
+    sharpness_lbl: "Nitidez RCAS (FSR / Espacial)",
+    game_lang: "Idioma del juego",
+    out_res: "Resolución de salida",
+    dlss_quality: "Calidad de Escalado (DLSS / FSR)",
+    win_mode: "Modo de ventana",
+    show_fps: "Mostrar contador de FPS",
+    live_status: "Estado del Sistema y Port",
+    btn_install: "Instalar Port",
+    btn_save: "Guardar Ajustes",
+    btn_launch: "Jugar Ahora",
+    cancel: "Cancelar",
+    tip: "Tip: cada paso completado se guarda en xc2-install.json para reanudar al instante",
+    descs: {
+      desc_source_mode: ["Formato del dump", "Soporta dumps Switch 2 (.nup) con extracción automática vía nup-extraer.py, o una carpeta ya extraída que contenga exefs/ y romfs/."],
+      desc_source_path: ["Archivo .nup o carpeta", "Seleccioná tu copia dumpeada de Xenoblade Chronicles 2 (Switch 2 Edition Ver. 3.0.1)."],
+      desc_dest_path: ["Carpeta de instalación", "Carpeta grabable donde se extraerá el dump, se compilará el binario nativo xc2_boot y se guardarán los shaders y partidas."],
+      desc_force: ["Recompilación completa", "Por defecto el instalador reutiliza pasos ya completados en xc2-install.json. Activá esto para rehacer todo desde cero."],
+      desc_step_extract: ["Paso 1 · Extracción", "Extrae los módulos ejecutables (main, sdk, subsdk0..3, rtld) y el RomFS de 27.5 GB desde tu dump."],
+      desc_step_lift: ["Paso 2 · Levantado ARM64", "Traduce los binarios de Switch 2 a C++ nativo y resuelve sus tablas de salto."],
+      desc_step_compile: ["Paso 3 · Compilación y Enlace", "Compila en paralelo usando todos los núcleos de tu CPU y enlaza xc2_boot con el runtime Vulkan + NVIDIA NGX DLSS 4."],
+      desc_step_prepare: ["Paso 4 · Shaders y Recursos", "Prepara los 12,139 shaders SPIR-V pre-validados, los recursos visuales del menú y la configuración óptima 4K."],
+      desc_game_lang: ["Idioma del juego", "Elige el idioma de textos y menús de Xenoblade Chronicles 2 (Español, Inglés, Japonés, etc.). Se aplica al iniciar el juego."],
+      desc_res: ["Resolución de salida", "Resolución final de renderizado del port (4K 3840×2160 recomendada con DLSS 4)."],
+      desc_upscaler: ["Reescalador (Auto / DLSS 4 / FSR 3.1)", "Auto elige NVIDIA NGX DLSS 4 en RTX y AMD FidelityFX FSR 3.1 nativo Vulkan en GPU AMD Radeon, Intel Arc o GTX."],
+      desc_dlss_preset: ["Preset DLSS 4", "Controla el modelo Transformer de DLSS 4 (M recomendado para máxima estabilidad temporal)."],
+      desc_sharpness: ["Nitidez RCAS", "Ajusta el filtro AMD FidelityFX RCAS de nitidez (25% recomendado para FSR 3.1)."],
+      desc_upscaler: ["Upscaler (Auto / DLSS 4 / FSR 3.1)", "Auto uses NVIDIA NGX DLSS 4 on RTX GPUs and native Vulkan AMD FidelityFX FSR 3.1 on AMD Radeon, Intel Arc, or GTX GPUs."],
+      desc_dlss_preset: ["DLSS 4 Model Preset", "Selects the DLSS 4 Transformer model preset (Preset M recommended for crisp motion)."],
+      desc_sharpness: ["RCAS Sharpness", "Controls AMD FidelityFX RCAS sharpening strength (25% recommended for FSR 3.1)."],
+      desc_dlss: ["NVIDIA NGX DLSS 4", "Usa el modelo Transformer nativo de DLSS 4 en Linux para máxima nitidez y frame pacing estable."],
+      desc_wmode: ["Modo de ventana", "Borderless permite cambiar instantáneamente con Alt+Enter / F11."],
+      desc_vsync: ["VSync", "Mantiene frame pacing suave con triple buffering."],
+      desc_fps: ["Contador de FPS", "Muestra los FPS y milisegundos por cuadro en la esquina superior izquierda."],
+      desc_launch_status: ["Estado del Port", "Indica si el dump, el ejecutable xc2_boot y los shaders están listos para jugar."],
+      desc_shaders: ["Caché SPIR-V", "12,139 shaders pre-traducidos y validados con spirv-val para evitar tirones durante el juego."],
+      desc_shortcut: ["Acceso directo", "Agrega Xenoblade Chronicles 2 (Switch 2 Port) al menú de aplicaciones de Linux con el emblema oficial."],
+      desc_controls_tip: ["Menú en juego", "Presioná ESC en teclado o Minus + Plus en el mando para abrir el menú en vivo."]
+    }
+  },
+  en: {
+    subtitle: "Switch 2 Edition · Linux Installer & Launcher",
+    check_upd: "Updates",
+    update_now: "Update Now",
+    open_folder: "Folder",
+    close: "Close",
+    tab_install: "Install",
+    tab_play: "Play & Launch",
+    tab_mods: "Mods",
+    tab_saves: "Saves",
+    tab_settings: "Settings",
+    sec_mods: "Mod Manager (run/mods)",
+    import_mod_zip: "Import .zip",
+    import_mod_dir: "Import Folder",
+    open_mods_dir: "Open mods/",
+    refresh: "Refresh",
+    mods_empty: "No mods installed yet.",
+    mods_hint: "Click a mod to turn it on or off. Changes show the next time you open the game.",
+    mod_ed_base: "Base game", mod_ed_torna: "DLC · Torna", mod_ed_both: "Base game + DLC", mod_ed_other: "Other",
+    mod_base_skin: "Base skin", mod_new_style: "New Style", mod_no_char: "No character",
+    mod_on: "On", mod_off: "Off", mod_add_img: "Add image", mod_edit: "Edit",
+    mod_f_game: "For", mod_f_char: "Character", mod_f_skin: "Skin it replaces", mod_files: "files",
+    mod_change_img: "Change image", mod_del_img: "Remove image", mod_del: "Delete mod", mod_del_sure: "Sure? Delete", mod_save: "Save", mod_cancel: "Cancel",
+    mod_turned_off: "Turned off to avoid a clash: ", mod_imported: "Mod imported (off): ", mod_deleted: "Mod deleted: ",
+    sec_saves: "Save Manager & Backups",
+    active_save: "Active Save",
+    create_backup: "Create Backup",
+    import_save: "Import Save",
+    open_save_dir: "Open save/",
+    sec_xc2_editor: "XC2 Save Editor (bf2savefile.sav)",
+    ed_money: "Gold (Money)",
+    ed_common: "Common Cores",
+    ed_rare: "Rare Cores",
+    ed_legendary: "Legendary Cores",
+    ed_overdrive: "Overdrive Protocols",
+    save_edits: "Save Changes",
+    sec_backups: "Backups (.zip)",
+    backups_empty: "No backups created yet.",
+    sec_source: "Game Dump Source (Your Legal Copy)",
+    source_type: "Dump format",
+    mode_dir: "Extracted Folder",
+    source_path: "Dump file / folder",
+    dest_path: "Install folder",
+    browse: "Browse",
+    force_rebuild: "Force full rebuild (ignore cache)",
+    sec_pipeline: "Installation Pipeline (Resumable)",
+    step_extract: "1. Extract Dump (ExeFS + RomFS)",
+    step_lift: "2. Lift ARM64 Binaries & Apply Port Hooks",
+    step_compile: "3. Compile C++ & Link Native DLSS 4 Runtime",
+    step_prepare: "4. Prepare Shaders (12,139 SPIR-V) & Assets",
+    ready: "Ready to install or verify port.",
+    sec_launch: "Ready to Play — Native Linux Port",
+    install_state: "Installation Status",
+    shader_cache: "Pre-validated SPIR-V Shader Cache",
+    desktop_shortcut: "Application Menu Shortcut (.desktop)",
+    create_shortcut: "Create Shortcut",
+    in_game_menu: "In-Game Port Settings Menu",
+    sec_display: "Display, Language, DLSS 4 & FSR 3.1",
+    upscaler_lbl: "Upscaler (NVIDIA / AMD / Intel)",
+    dlss_preset_lbl: "DLSS 4 Model Preset",
+    sharpness_lbl: "RCAS Sharpness (FSR / Spatial)",
+    game_lang: "Game Language",
+    out_res: "Output Resolution",
+    dlss_quality: "Upscaling Quality (DLSS / FSR)",
+    win_mode: "Window Mode",
+    show_fps: "Show FPS Counter",
+    live_status: "System & Port Status",
+    btn_install: "Install Port",
+    btn_save: "Save Settings",
+    btn_launch: "Launch Game",
+    cancel: "Cancel",
+    tip: "Tip: Completed steps are cached in xc2-install.json for instant resume",
+    descs: {
+      desc_source_mode: ["Dump format", "Supports Switch 2 .nup dumps (auto-extracted via nup-extraer.py) or an already-extracted folder containing exefs/ and romfs/."],
+      desc_source_path: ["Dump file / folder", "Select your dumped copy of Xenoblade Chronicles 2 (Switch 2 Edition Ver. 3.0.1)."],
+      desc_dest_path: ["Install folder", "Writable directory where the dump will be extracted, xc2_boot compiled, and shaders/saves stored."],
+      desc_force: ["Force full rebuild", "By default completed steps in xc2-install.json are reused. Enable this to rebuild from scratch."],
+      desc_step_extract: ["Step 1 · Extraction", "Extracts Switch 2 executables (main, sdk, subsdk0..3, rtld) and the 27.5 GB RomFS from your dump."],
+      desc_step_lift: ["Step 2 · ARM64 Lifting", "Lifts Switch 2 binaries to native C++ and resolves its jump tables."],
+      desc_step_compile: ["Step 3 · Compile & Link", "Compiles lifted modules across all CPU threads and links xc2_boot with Vulkan + NVIDIA NGX DLSS 4."],
+      desc_step_prepare: ["Step 4 · Shaders & Assets", "Verifies 12,139 pre-validated SPIR-V shaders, menu assets, and 4K configuration."],
+      desc_game_lang: ["Game Language", "Choose the in-game text and menu language for Xenoblade Chronicles 2 (Spanish, English, Japanese, etc.). Applies on next launch."],
+      desc_res: ["Output Resolution", "Final rendering output resolution (4K 3840x2160 recommended with DLSS 4)."],
+      desc_dlss: ["NVIDIA NGX DLSS 4", "Native Linux NGX DLSS 4 Transformer upscaling for crisp 4K gameplay."],
+      desc_wmode: ["Window Mode", "Borderless allows instant Alt+Enter / F11 switching."],
+      desc_vsync: ["VSync", "Smooth frame pacing with triple buffering."],
+      desc_fps: ["FPS Counter", "Displays live FPS and frame time in the top-left corner."],
+      desc_launch_status: ["Installation Status", "Shows whether your dump, xc2_boot binary, and shaders are ready to play."],
+      desc_shaders: ["SPIR-V Cache", "12,139 pre-translated and spirv-val verified shaders for stutter-free exploration."],
+      desc_shortcut: ["Desktop Shortcut", "Adds Xenoblade Chronicles 2 (Switch 2 Port) to your Linux application menu."],
+      desc_controls_tip: ["In-Game Menu", "Press ESC on keyboard or Minus + Plus on gamepad to open the live settings menu."]
+    }
+  }
+};
+
+let lang = "es";
+let activeTab = "install";
+let sourceMode = "nup";
+let forceRebuild = false;
+let currentSettings = {};
+let settingsLoaded = false;
+let modsData = [];
+let modsBusy = false;
+let modSizes = [146];
+let modSize = 146;
+
+async function api(path, method = "GET", body = null) {
+  const opts = { method, headers: {} };
+  if (body !== null) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  return await r.json();
+}
+
+function applyLang() {
+  const dict = I18N[lang];
+  document.getElementById("lang-label").textContent = lang.toUpperCase();
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if (dict[k]) el.textContent = dict[k];
+  });
+  updatePrimaryButton();
+  if (activeTab === "mods") renderMods();
+}
+
+function updatePrimaryButton() {
+  const dict = I18N[lang];
+  const lbl = document.getElementById("btn-primary-label");
+  const sec = document.getElementById("btn-secondary");
+  if (activeTab === "settings") {
+    lbl.textContent = dict.btn_save;
+    if (sec) sec.style.display = "inline-flex";
+  } else if (activeTab === "play") {
+    lbl.textContent = dict.btn_launch;
+    if (sec) sec.style.display = "none";
+  } else {
+    lbl.textContent = dict.btn_install;
+    if (sec) sec.style.display = "inline-flex";
+  }
+}
+
+function setDesc(key) {
+  const entry = I18N[lang].descs[key];
+  if (!entry) return;
+  document.getElementById("desc-title").textContent = entry[0];
+  document.getElementById("desc-body").textContent = entry[1];
+}
+
+// Tabs
+document.querySelectorAll(".tab-pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll(".tab-pill").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tab-view").forEach(v => v.classList.toggle("active", v.id === `view-${activeTab}`));
+    updatePrimaryButton();
+    if (activeTab === "mods") loadMods();
+    if (activeTab === "saves") loadSaves();
+  });
+});
+
+// Hover descriptions
+document.querySelectorAll("[data-desc]").forEach(el => {
+  el.addEventListener("mouseenter", () => setDesc(el.getAttribute("data-desc")));
+});
+
+// Dump format toggle
+document.getElementById("mode-nup").addEventListener("click", () => {
+  sourceMode = "nup";
+  document.getElementById("mode-nup").classList.add("active");
+  document.getElementById("mode-dir").classList.remove("active");
+  document.getElementById("input-source").placeholder = "/path/to/xc2-switch2.nup";
+});
+document.getElementById("mode-dir").addEventListener("click", () => {
+  sourceMode = "dump_dir";
+  document.getElementById("mode-dir").classList.add("active");
+  document.getElementById("mode-nup").classList.remove("active");
+  document.getElementById("input-source").placeholder = "/path/to/dump (contains exefs/ & romfs/)";
+});
+
+// Browse buttons (native file/folder picker)
+document.getElementById("btn-browse").addEventListener("click", async () => {
+  try {
+    document.getElementById("ftr-tip").textContent = (lang === "es") ? "Abriendo selector de archivos..." : "Opening file picker...";
+    const res = await api("/api/pick", "POST", {
+      mode: sourceMode,
+      initial: document.getElementById("input-source").value.trim()
+    });
+    if (res.ok && res.path) {
+      document.getElementById("input-source").value = res.path;
+      document.getElementById("ftr-tip").textContent = res.path;
+    } else if (res.error) {
+      document.getElementById("ftr-tip").textContent = `Error: ${res.error}`;
+    } else {
+      document.getElementById("ftr-tip").textContent = I18N[lang].tip;
+    }
+  } catch (e) {
+    document.getElementById("ftr-tip").textContent = `Error: ${e.message || e}`;
+  }
+});
+document.getElementById("btn-browse-dest").addEventListener("click", async () => {
+  try {
+    document.getElementById("ftr-tip").textContent = (lang === "es") ? "Abriendo selector de carpeta..." : "Opening folder picker...";
+    const res = await api("/api/pick", "POST", {
+      mode: "install_dir",
+      initial: document.getElementById("input-dest").value.trim()
+    });
+    if (res.ok && res.path) {
+      document.getElementById("input-dest").value = res.path;
+      document.getElementById("ftr-tip").textContent = res.path;
+    } else if (res.error) {
+      document.getElementById("ftr-tip").textContent = `Error: ${res.error}`;
+    } else {
+      document.getElementById("ftr-tip").textContent = I18N[lang].tip;
+    }
+  } catch (e) {
+    document.getElementById("ftr-tip").textContent = `Error: ${e.message || e}`;
+  }
+});
+
+// Toggles
+function wireToggle(id, onChange) {
+  const el = document.getElementById(id);
+  el.addEventListener("click", () => {
+    const on = !el.classList.contains("on");
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", String(on));
+    onChange(on);
+  });
+}
+wireToggle("toggle-force", v => { forceRebuild = v; });
+wireToggle("toggle-vsync", v => { currentSettings.vsync = v; });
+wireToggle("toggle-fps", v => { currentSettings.fps_show = v; });
+
+// Header buttons
+document.getElementById("btn-lang").addEventListener("click", () => {
+  lang = (lang === "es") ? "en" : "es";
+  applyLang();
+});
+document.getElementById("btn-folder").addEventListener("click", () => api("/api/open_folder", "POST"));
+document.getElementById("btn-close").addEventListener("click", async () => {
+  try { await api("/api/shutdown", "POST"); } catch (e) {}
+  window.close();
+});
+window.addEventListener("beforeunload", () => {
+  try { navigator.sendBeacon("/api/shutdown"); } catch (e) {}
+});
+document.getElementById("btn-check-upd").addEventListener("click", async () => {
+  await api("/api/update/check", "POST");
+  document.getElementById("ftr-tip").textContent = (lang === "es")
+    ? "Buscando actualizaciones en GitHub (leitoga/XC2-PC-PORT)..."
+    : "Checking GitHub for updates (leitoga/XC2-PC-PORT)...";
+});
+document.getElementById("btn-apply-upd").addEventListener("click", async () => {
+  await api("/api/update/apply", "POST");
+});
+
+// Shortcut button
+document.getElementById("btn-shortcut").addEventListener("click", async () => {
+  const res = await api("/api/shortcut", "POST");
+  if (res.ok) {
+    document.getElementById("ftr-tip").textContent = `Shortcut created: ${res.path}`;
+  }
+});
+
+// Footer primary / secondary / cancel
+document.getElementById("btn-primary").addEventListener("click", async () => {
+  if (activeTab === "settings") {
+    currentSettings.game_language = document.getElementById("sel-glang").value;
+    currentSettings.out_height = Number(document.getElementById("sel-res").value);
+    currentSettings.upscaler = document.getElementById("sel-upscaler").value;
+    currentSettings.dlss_quality = document.getElementById("sel-dlss").value;
+    currentSettings.dlss_preset = document.getElementById("sel-dlss-preset").value;
+    currentSettings.sharpness = Number(document.getElementById("rng-sharpness").value) / 100.0;
+    currentSettings.window_mode = document.getElementById("sel-wmode").value;
+    await api("/api/settings", "POST", currentSettings);
+    document.getElementById("ftr-tip").textContent = (lang === "es") ? "Ajustes guardados en controls.ini y nxrt.ini." : "Settings saved to controls.ini & nxrt.ini.";
+  } else if (activeTab === "play") {
+    await api("/api/launch", "POST");
+    document.getElementById("ftr-tip").textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles 2..." : "Launching Xenoblade Chronicles 2...";
+  } else {
+    const src = document.getElementById("input-source").value.trim();
+    const dst = document.getElementById("input-dest").value.trim();
+    const glang = document.getElementById("sel-glang-install").value;
+    const upsc = document.getElementById("sel-upscaler-install").value;
+    const res = await api("/api/install", "POST", { source: src, mode: sourceMode, force: forceRebuild, dest: dst, game_language: glang, upscaler: upsc });
+    if (!res.ok) document.getElementById("ftr-tip").textContent = res.message || "Error";
+  }
+});
+
+document.getElementById("btn-secondary").addEventListener("click", async () => {
+  await api("/api/launch", "POST");
+  document.getElementById("ftr-tip").textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles 2..." : "Launching Xenoblade Chronicles 2...";
+});
+
+document.getElementById("btn-cancel").addEventListener("click", () => api("/api/cancel", "POST"));
+
+// Live status polling
+async function poll() {
+  try {
+    const d = await api("/api/status");
+    const sys = d.system;
+    const port = d.port;
+    const job = d.job;
+
+    const destInput = document.getElementById("input-dest");
+    if (destInput && !destInput.value && port.port_root) destInput.value = port.port_root;
+    if (port.is_windows) {
+      const badgeEl = document.getElementById("desc-badge-text");
+      if (badgeEl && badgeEl.textContent.includes("Linux")) {
+        badgeEl.textContent = badgeEl.textContent.replace("Linux", "Windows");
+      }
+      const subEl = document.querySelector(".hdr-sub");
+      if (subEl && subEl.textContent.includes("Linux")) {
+        subEl.textContent = subEl.textContent.replace("Linux", "Windows");
+      }
+    }
+
+    const recTag = sys.recommended_upscaler === "fsr3" ? "FSR 3.1" : "DLSS 4";
+    document.getElementById("sys-gpu").textContent = (sys.vram_mb ? `${sys.gpu_name} (${sys.vram_mb} MiB)` : sys.gpu_name) + ` · ${recTag}`;
+    document.getElementById("sys-cpu").textContent = `${sys.cpu_threads} threads · ${sys.ram_gb} GB RAM`;
+    document.getElementById("sys-dump").textContent = port.dump_ready ? "OK (ExeFS + RomFS)" : "Missing";
+    document.getElementById("sys-bin").textContent = port.binary_ready ? "OK (xc2_boot)" : "Not built yet";
+    document.getElementById("sys-spv").textContent = `${port.shader_count.toLocaleString()} SPIR-V`;
+
+    document.getElementById("play-status-val").textContent = port.installed
+      ? (lang === "es" ? "Instalado y Listo (4K · DLSS 4)" : "Installed & Ready (4K · DLSS 4)")
+      : (lang === "es" ? "Pendiente de instalación" : "Not installed yet");
+    document.getElementById("play-shader-val").textContent = `${port.shader_count.toLocaleString()} SPIR-V`;
+    document.getElementById("btn-secondary").disabled = !port.installed;
+
+    // Pipeline status
+    const stepIds = ["extract", "lift", "compile", "prepare"];
+    for (const sid of stepIds) {
+      const el = document.getElementById(`step-${sid}`);
+      const stEl = document.getElementById(`st-${sid}`);
+      let st = job.steps[sid];
+      if (!job.running && job.step === "idle") {
+        if (sid === "extract" && port.dump_ready) st = "done";
+        if (sid === "compile" && port.binary_ready) st = "done";
+        if (sid === "prepare" && port.shader_count > 0 && port.binary_ready) st = "done";
+        if (sid === "lift" && port.binary_ready) st = "done";
+      }
+      el.classList.remove("active", "done", "error");
+      if (st !== "pending") el.classList.add(st);
+      stEl.textContent = st === "done" ? "OK" : st === "active" ? "Running..." : st === "error" ? "Error" : "Pending";
+    }
+
+    document.getElementById("job-msg").textContent = job.running || job.step !== "idle"
+      ? job.message
+      : (port.installed ? (lang === "es" ? "Port listo para jugar o actualizar." : "Port ready to play or update.") : I18N[lang].ready);
+    const pct = (job.running || job.step !== "idle") ? job.progress : (port.installed ? 100 : 0);
+    document.getElementById("job-pct").textContent = `${Math.round(pct)}%`;
+    document.getElementById("job-bar").style.width = `${pct}%`;
+    document.getElementById("btn-cancel").style.display = job.running ? "inline-flex" : "none";
+
+    if (job.logs && job.logs.length) {
+      const box = document.getElementById("log-box");
+      box.textContent = job.logs.join("\n");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    if (d.updater) {
+      const u = d.updater;
+      const banner = document.getElementById("upd-banner");
+      const msg = document.getElementById("upd-banner-msg");
+      const applyBtn = document.getElementById("btn-apply-upd");
+      if (u.update_available || u.downloading || u.applied) {
+        banner.style.display = "flex";
+        if (u.downloading) {
+          msg.textContent = `${u.message} (${Math.round(u.progress)}%)`;
+          applyBtn.style.display = "none";
+        } else if (u.applied) {
+          msg.textContent = u.message;
+          applyBtn.style.display = "none";
+        } else {
+          msg.textContent = (lang === "es")
+            ? `Nueva versión disponible en GitHub: v${u.latest} (actual: v${u.current})`
+            : `New GitHub release available: v${u.latest} (current: v${u.current})`;
+          applyBtn.style.display = "inline-flex";
+        }
+      } else {
+        banner.style.display = "none";
+      }
+    }
+
+    if (!settingsLoaded && d.settings) {
+      settingsLoaded = true;
+      currentSettings = d.settings;
+      document.getElementById("sel-glang").value = d.settings.game_language || "auto";
+      document.getElementById("sel-glang-install").value = d.settings.game_language || "auto";
+      document.getElementById("sel-res").value = String(d.settings.out_height);
+      const upVal = d.settings.upscaler || "auto";
+      document.getElementById("sel-upscaler").value = upVal;
+      document.getElementById("sel-upscaler-install").value = upVal;
+      document.getElementById("sel-dlss").value = d.settings.dlss_quality || "native";
+      document.getElementById("sel-dlss-preset").value = d.settings.dlss_preset || "M";
+      const shPct = Math.round(Number(d.settings.sharpness ?? 0.25) * 100);
+      document.getElementById("rng-sharpness").value = String(shPct);
+      document.getElementById("val-sharpness").textContent = `${shPct}%`;
+      updateUpscalerRows(upVal, sys.gpu_vendor);
+      document.getElementById("sel-wmode").value = d.settings.window_mode;
+      document.getElementById("toggle-vsync").classList.toggle("on", !!d.settings.vsync);
+      document.getElementById("toggle-fps").classList.toggle("on", !!d.settings.fps_show);
+    }
+  } catch (e) {
+    // ignore transient poll error
+  }
+}
+
+// Sync Game Language dropdown between Install and Quick Settings tabs
+document.getElementById("sel-glang-install").addEventListener("change", e => {
+  document.getElementById("sel-glang").value = e.target.value;
+});
+document.getElementById("sel-glang").addEventListener("change", e => {
+  document.getElementById("sel-glang-install").value = e.target.value;
+});
+
+function updateUpscalerRows(upVal, vendor) {
+  const showPreset = (upVal === "dlss") || (upVal === "auto" && vendor !== "amd" && vendor !== "intel");
+  const presetRow = document.getElementById("row-dlss-preset");
+  if (presetRow) presetRow.style.display = showPreset ? "" : "none";
+  const showSharp = upVal !== "bilinear" && upVal !== "dlss";
+  const sharpRow = document.getElementById("row-sharpness");
+  if (sharpRow) sharpRow.style.display = showSharp ? "" : "none";
+}
+document.getElementById("sel-upscaler-install")?.addEventListener("change", e => {
+  const el = document.getElementById("sel-upscaler");
+  if (el) el.value = e.target.value;
+  updateUpscalerRows(e.target.value);
+});
+document.getElementById("sel-upscaler")?.addEventListener("change", e => {
+  const el = document.getElementById("sel-upscaler-install");
+  if (el) el.value = e.target.value;
+  updateUpscalerRows(e.target.value);
+});
+document.getElementById("rng-sharpness")?.addEventListener("input", e => {
+  const lbl = document.getElementById("val-sharpness");
+  if (lbl) lbl.textContent = `${e.target.value}%`;
+});
+
+applyLang();
+poll();
+setInterval(poll, 1000);
+
+// ---- Mod Manager & Save Manager (+ XC2 Save Editor) ----
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function modTip(text) { document.getElementById("ftr-tip").textContent = text; }
+
+function skinName(skin) {
+  const t = I18N[lang];
+  if (!skin) return "";
+  return skin.split(" + ").map(x => x === "base" ? t.mod_base_skin : x === "New Style" ? t.mod_new_style : /^\d\d$/.test(x) ? `Skin ${x}` : x).join(" + ");
+}
+
+// One call at a time, so two quick clicks cannot leave clashing mods on.
+async function modCall(path, body) {
+  if (modsBusy) return null;
+  modsBusy = true;
+  try {
+    const r = path ? await api(path, "POST", body) : await api("/api/mods");
+    if (!r.ok) { modTip(r.error || "Error"); return null; }
+    modsData = r.mods || [];
+    if (r.card_sizes) { modSizes = r.card_sizes; modSize = r.card_size; applyModSize(); }
+    renderMods();
+    if (r.turned_off && r.turned_off.length) modTip(I18N[lang].mod_turned_off + r.turned_off.join(", "));
+    else if (path) modTip(I18N[lang].mods_hint);
+    return r;
+  } catch (e) {
+    modTip(`Error: ${e.message || e}`);
+    return null;
+  } finally {
+    modsBusy = false;
+  }
+}
+
+function applyModSize() {
+  document.getElementById("mods-list").style.setProperty("--mod-size", modSize + "px");
+  document.getElementById("btn-mod-smaller").disabled = modSize === modSizes[0];
+  document.getElementById("btn-mod-bigger").disabled = modSize === modSizes[modSizes.length - 1];
+}
+
+function stepModSize(d) {
+  const next = modSizes[modSizes.indexOf(modSize) + d];
+  if (!next) return;
+  modSize = next;
+  applyModSize();
+  api("/api/mods/size", "POST", { size: next })
+    .then(r => { if (!r.ok) modTip(r.error || "Error"); })
+    .catch(e => modTip(`Error: ${e.message || e}`));
+}
+document.getElementById("btn-mod-smaller").addEventListener("click", () => stepModSize(-1));
+document.getElementById("btn-mod-bigger").addEventListener("click", () => stepModSize(1));
+
+function loadMods() { return modCall(null); }
+
+function renderMods() {
+  const t = I18N[lang];
+  const list = document.getElementById("mods-list");
+  if (!modsData.length) {
+    list.innerHTML = `<div class="mgr-empty">${escHtml(t.mods_empty)}</div>`;
+    return;
+  }
+  const card = (m) => {
+    const n = escHtml(m.name);
+    const img = m.image
+      ? `<img src="/api/mods/image?name=${encodeURIComponent(m.name)}&v=${m.image}" alt="" draggable="false">`
+      : `<span class="mod-noimg">${escHtml((m.character || m.name).slice(0, 1).toUpperCase())}</span>`;
+    return `
+      <div class="mod-card ${m.enabled ? "on" : ""}">
+        <button class="mod-main" data-mod-toggle="${n}" aria-pressed="${m.enabled}" title="${n}">
+          ${img}
+          <span class="mod-state">${m.enabled ? "✓ " + t.mod_on : t.mod_off}</span>
+          <span class="mod-name">${n}</span>
+        </button>
+        <div class="mod-tools">
+          <button data-mod-img="${n}" title="${t.mod_add_img}" aria-label="${t.mod_add_img}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 4-5 5 6"/></svg></button>
+          <button data-mod-edit="${n}" title="${t.mod_edit}" aria-label="${t.mod_edit}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        </div>
+      </div>`;
+  };
+  let html = "";
+  for (const ed of ["base", "torna", "both", "other"]) {
+    const groups = new Map();
+    for (const m of modsData) {
+      if (m.edition !== ed) continue;
+      const key = [m.character || t.mod_no_char, skinName(m.skin)].filter(Boolean).join(" · ");
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    }
+    if (!groups.size) continue;
+    html += `<div class="mod-ed">${t["mod_ed_" + ed]}</div>`;
+    for (const key of [...groups.keys()].sort()) {
+      html += `<div class="mod-group">${escHtml(key)}</div><div class="mod-grid">${groups.get(key).map(card).join("")}</div>`;
+    }
+  }
+  list.innerHTML = html;
+}
+
+async function pickModImage(name) {
+  const pick = await api("/api/pick", "POST", { mode: "image" });
+  if (pick.ok && pick.path) return modCall("/api/mods/image", { name, path: pick.path });
+  if (pick.error) modTip(pick.error);
+}
+
+function editMod(name) {
+  const m = modsData.find(x => x.name === name);
+  if (!m) return;
+  const t = I18N[lang];
+  const box = document.createElement("div");
+  box.className = "mod-modal";
+  const opts = (kind) => [...new Set(modsData.map(x => x[kind]).filter(Boolean))].map(x => `<option value="${escHtml(kind === "skin" ? skinName(x) : x)}">`).join("");
+  box.innerHTML = `
+    <div class="mod-dialog" role="dialog" aria-modal="true">
+      <div class="sec-head">${escHtml(m.name)}</div>
+      <div class="mgr-meta">${m.files} ${t.mod_files} · ${m.size_mb} MB${m.models.length ? " · " + escHtml(m.models.join(", ")) : ""}</div>
+      <label class="ed-field"><span>${t.mod_f_game}</span><select class="pill-select" id="me-ed">${["base", "torna", "both", "other"].map(e => `<option value="${e}" ${e === m.edition ? "selected" : ""}>${t["mod_ed_" + e]}</option>`).join("")}</select></label>
+      <label class="ed-field"><span>${t.mod_f_char}</span><input class="num-input" id="me-char" list="me-chars" maxlength="40" value="${escHtml(m.character)}"><datalist id="me-chars">${opts("character")}</datalist></label>
+      <label class="ed-field"><span>${t.mod_f_skin}</span><input class="num-input" id="me-skin" list="me-skins" maxlength="40" value="${escHtml(skinName(m.skin))}"><datalist id="me-skins">${opts("skin")}</datalist></label>
+      <div class="mgr-toolbar">
+        <button class="mini-pill" id="me-img">${m.image ? t.mod_change_img : t.mod_add_img}</button>
+        ${m.image ? `<button class="mini-pill" id="me-noimg">${t.mod_del_img}</button>` : ""}
+        <button class="mini-pill mini-danger" id="me-del">${t.mod_del}</button>
+      </div>
+      <div class="editor-actions"><button class="pill-btn" id="me-cancel">${t.mod_cancel}</button><button class="pill-btn pill-primary" id="me-save">${t.mod_save}</button></div>
+    </div>`;
+  document.body.appendChild(box);
+  const $ = id => box.querySelector("#" + id);
+  const close = () => { box.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  box.addEventListener("click", e => { if (e.target === box) close(); });
+  $("me-cancel").onclick = close;
+  $("me-img").onclick = () => { close(); pickModImage(name); };
+  if ($("me-noimg")) $("me-noimg").onclick = () => { close(); modCall("/api/mods/image", { name, path: "" }); };
+  $("me-del").onclick = async e => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = "1"; e.target.textContent = t.mod_del_sure; return; }
+    close();
+    if (await modCall("/api/mods/delete", { name })) modTip(t.mod_deleted + name);
+  };
+  $("me-save").onclick = () => {
+    // Store the same value in both languages when the text is a known skin.
+    let skin = $("me-skin").value.trim();
+    const known = [m.skin, ...modsData.map(x => x.skin), "base"].find(x => x && skinName(x).toLowerCase() === skin.toLowerCase());
+    if (known) skin = known;
+    const body = { name, edition: $("me-ed").value, character: $("me-char").value, skin };
+    close();
+    modCall("/api/mods/info", body);
+  };
+}
+
+document.getElementById("mods-list").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.modToggle) modCall("/api/mods/toggle", { name: b.dataset.modToggle, enabled: b.getAttribute("aria-pressed") !== "true" });
+  else if (b.dataset.modImg) pickModImage(b.dataset.modImg);
+  else if (b.dataset.modEdit) editMod(b.dataset.modEdit);
+});
+
+async function loadSaves() {
+  const list = document.getElementById("saves-backup-list");
+  if (!list) return;
+  try {
+    const res = await api("/api/saves");
+    const infoEl = document.getElementById("save-active-info");
+    if (infoEl) {
+      infoEl.textContent = res.active_files && res.active_files.length
+        ? `${res.active_files.length} archivos · ${res.active_size_kb} KB${res.last_modified ? " · " + res.last_modified : ""}`
+        : (lang === "es" ? "Sin partida guardada todavía" : "No save data yet");
+    }
+
+    const edWrap = document.getElementById("xc2-save-editor");
+    if (edWrap) {
+      if (res.xc2_editor_supported) {
+        edWrap.style.display = "block";
+        const sav = res.xc2_save || {};
+        const stEl = document.getElementById("xc2-editor-status");
+        const writeBtn = document.getElementById("btn-xc2-save-write");
+        if (sav.ok && sav.values) {
+          document.getElementById("ed-money").value = sav.values.money;
+          document.getElementById("ed-common").value = sav.values.common;
+          document.getElementById("ed-rare").value = sav.values.rare;
+          document.getElementById("ed-legendary").value = sav.values.legendary;
+          document.getElementById("ed-overdrive").value = sav.values.overdrive;
+          stEl.textContent = (lang === "es") ? "bf2savefile.sav cargado (crea .bak automático)" : "bf2savefile.sav loaded (auto .bak)";
+          writeBtn.disabled = false;
+        } else {
+          stEl.textContent = sav.error || (lang === "es" ? "Guardá partida en el juego primero." : "Save in-game first.");
+          writeBtn.disabled = true;
+        }
+      } else {
+        edWrap.style.display = "none";
+      }
+    }
+
+    const backups = res.backups || [];
+    if (!backups.length) {
+      list.innerHTML = `<div class="mgr-empty">${escHtml(I18N[lang].backups_empty)}</div>`;
+      return;
+    }
+    list.innerHTML = backups.map(b => `
+      <div class="opt-row">
+        <div class="mgr-title">
+          <span class="mgr-name">${escHtml(b.name)}</span>
+          <span class="mgr-meta">${escHtml(b.date)} · ${b.size_kb} KB</span>
+        </div>
+        <div class="mgr-actions">
+          <button class="mini-pill" data-bak-restore="${escHtml(b.name)}">${lang === "es" ? "Restaurar" : "Restore"}</button>
+          <button class="mini-pill mini-danger" data-bak-del="${escHtml(b.name)}">✕</button>
+        </div>
+      </div>`).join("");
+    list.querySelectorAll("[data-bak-restore]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const name = btn.getAttribute("data-bak-restore");
+        const r = await api("/api/saves/restore", "POST", { name });
+        document.getElementById("ftr-tip").textContent = r.ok
+          ? ((lang === "es") ? `Backup restaurado: ${name}` : `Restored backup: ${name}`)
+          : (r.error || "Error");
+        loadSaves();
+      });
+    });
+    list.querySelectorAll("[data-bak-del]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const name = btn.getAttribute("data-bak-del");
+        await api("/api/saves/delete", "POST", { name });
+        loadSaves();
+      });
+    });
+  } catch (e) {
+    list.innerHTML = `<div class="mgr-empty">Error: ${escHtml(e.message || e)}</div>`;
+  }
+}
+
+document.getElementById("btn-mod-zip")?.addEventListener("click", async () => {
+  const pick = await api("/api/pick", "POST", { mode: "mod_zip" });
+  if (pick.ok && pick.path) {
+    const r = await modCall("/api/mods/import", { path: pick.path });
+    if (r) modTip(I18N[lang].mod_imported + r.imported);
+  }
+});
+document.getElementById("btn-mod-dir")?.addEventListener("click", async () => {
+  const pick = await api("/api/pick", "POST", { mode: "install_dir" });
+  if (pick.ok && pick.path) {
+    const r = await modCall("/api/mods/import", { path: pick.path });
+    if (r) modTip(I18N[lang].mod_imported + r.imported);
+  }
+});
+document.getElementById("btn-mod-open")?.addEventListener("click", () => api("/api/open_folder", "POST", { sub: "run/mods" }));
+document.getElementById("btn-mod-refresh")?.addEventListener("click", loadMods);
+
+document.getElementById("btn-save-backup")?.addEventListener("click", async () => {
+  const r = await api("/api/saves/backup", "POST", {});
+  document.getElementById("ftr-tip").textContent = r.ok
+    ? ((lang === "es") ? `Backup creado: ${r.name}` : `Backup created: ${r.name}`)
+    : (r.error || "Error");
+  loadSaves();
+});
+document.getElementById("btn-save-import")?.addEventListener("click", async () => {
+  const pick = await api("/api/pick", "POST", { mode: "save_file" });
+  if (pick.ok && pick.path) {
+    const r = await api("/api/saves/import", "POST", { path: pick.path });
+    document.getElementById("ftr-tip").textContent = r.ok ? `Save importado: ${r.imported}` : (r.error || "Error");
+    loadSaves();
+  }
+});
+document.getElementById("btn-save-open")?.addEventListener("click", () => api("/api/open_folder", "POST", { sub: "run/save" }));
+document.getElementById("btn-save-refresh")?.addEventListener("click", loadSaves);
+
+document.getElementById("btn-xc2-save-write")?.addEventListener("click", async () => {
+  const payload = {
+    money: Number(document.getElementById("ed-money").value || 0),
+    common: Number(document.getElementById("ed-common").value || 0),
+    rare: Number(document.getElementById("ed-rare").value || 0),
+    legendary: Number(document.getElementById("ed-legendary").value || 0),
+    overdrive: Number(document.getElementById("ed-overdrive").value || 0),
+  };
+  const r = await api("/api/saves/xc2/write", "POST", payload);
+  document.getElementById("ftr-tip").textContent = r.ok
+    ? ((lang === "es") ? "bf2savefile.sav actualizado (backup .bak creado)." : "bf2savefile.sav updated (.bak created).")
+    : (r.error || "Error");
+  loadSaves();
+});
