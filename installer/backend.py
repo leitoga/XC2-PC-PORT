@@ -25,7 +25,7 @@ import managers as MGR
 
 IS_XC2 = True
 
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 GITHUB_REPO = "leitoga/XC2-PC-PORT"
 GITHUB_LATEST_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -252,6 +252,83 @@ def count_shaders():
     except Exception:
         return 0
 
+
+
+_SHADER_LOCK = threading.Lock()   # /api/regen_shaders: one at a time, and no launch while it runs
+
+
+def _game_alive():
+    """Linux: an xc2_boot of this install that is alive (not a zombie)."""
+    if os.name == "nt":
+        return False
+    exe = str((PORT_ROOT / "build" / "boot" / "xc2_boot").resolve())
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            if (d / "comm").read_text().strip() != "xc2_boot":
+                continue
+            state = next((l.split()[1] for l in (d / "status").read_text().splitlines() if l.startswith("State:")), "")
+            if state != "Z" and os.path.realpath(d / "exe").removesuffix(" (deleted)") == exe:
+                return True
+        except (OSError, StopIteration, IndexError):
+            continue
+    return False
+
+
+def regenerate_shaders():
+    """Launcher button "Regenerate shaders": throws away the install's translated shaders and the caches built from them
+    (the runtime's preload pack and the Vulkan pipeline cache) and copies the AppImage's shaders in again.
+    Kept: pipeline_keys.bin and shader_order.txt, the lists of pipelines and shaders the game uses, so the next start
+    builds them all ahead again from the fresh shaders; run/missing (shaders the game asked for that have no translation)."""
+    if not _SHADER_LOCK.acquire(blocking=False):
+        return {"ok": False, "error": "busy"}
+    try:
+        if _game_alive():
+            return {"ok": False, "error": "game_running"}
+        cache = PORT_ROOT / "run" / "shader_cache"
+        src, dst = BUNDLE_ROOT / "run" / "shader_cache" / "spirv", cache / "spirv"
+        same = src.resolve() == dst.resolve()
+        if not same and (not (src / "results.tsv").is_file() or not any(src.glob("*.spv"))):
+            return {"ok": False, "error": "no_bundled_shaders"}
+        freed = 0
+
+        def drop(p):
+            nonlocal freed
+            try:
+                if p.is_dir() and not p.is_symlink():
+                    freed += sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+                    shutil.rmtree(p)
+                elif p.exists() or p.is_symlink():
+                    freed += p.stat().st_size if p.is_file() else 0
+                    p.unlink()
+            except OSError:
+                pass
+
+        # Caches built from the translated shaders: the runtime makes them again on the next start.
+        for p in (cache / "spirv.preload.pack", cache / "spirv.preload.pack.new", PORT_ROOT / "run" / "pipeline_cache.bin"):
+            drop(p)
+        for p in list(cache.glob("spirv.preload.pack.*")) + list((PORT_ROOT / "run").glob("pipeline_cache.bin.*")):
+            drop(p)
+        if same:   # running from the source tree: its shader folder is the source, keep it
+            return {"ok": True, "shaders": count_shaders(), "freed_mb": round(freed / 1048576), "copied": False}
+        # Copy beside, then swap, so a failed copy leaves the old shaders in place.
+        tmp, old = cache / "spirv.regen-new", cache / "spirv.regen-old"
+        drop(tmp)
+        drop(old)
+        cache.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copytree(src, tmp)
+        except OSError as e:
+            drop(tmp)
+            return {"ok": False, "error": f"copy failed: {e}"}
+        if dst.exists():
+            os.replace(dst, old)
+        os.replace(tmp, dst)
+        drop(old)
+        return {"ok": True, "shaders": count_shaders(), "freed_mb": round(freed / 1048576), "copied": True}
+    finally:
+        _SHADER_LOCK.release()
 
 def port_status():
     exefs_main = PORT_ROOT / "dump" / "exefs" / "main"
@@ -1435,7 +1512,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send_json({"ok": True})
         if p == "/api/settings":
             return self._send_json({"ok": True, "settings": save_quick_settings(body)})
+        if p == "/api/regen_shaders":
+            res = regenerate_shaders()
+            return self._send_json(res, 200 if res.get("ok") else 409)
         if p == "/api/launch":
+            if _SHADER_LOCK.locked():
+                return self._send_json({"ok": False, "error": "regenerating_shaders"}, 409)
             try:
                 MGR.resolve_mods(PORT_ROOT, update_ini_keys)
             except OSError:
