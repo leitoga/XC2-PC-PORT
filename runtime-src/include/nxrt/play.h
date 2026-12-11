@@ -69,9 +69,15 @@ LivePadConfig live_pad_config();
 // currently held back from the game by the overlay (e.g. buttons still held right after closing the menu).
 uint64_t note_external_pad(uint64_t buttons, int lx, int ly, int rx, int ry);
 
-// Live avatar bust customization (XCX JP Wii U feature restored in port menu; female avatar only).
-int avatar_bust_pct();                 // 65..155 (100 = default)
+// Live character customization (bust & glutes scaling for female Avatar vs. other female party characters).
+int avatar_bust_pct();                 // 70..140 (100 = default)
 void set_avatar_bust_pct(int pct);     // live update from ESC menu
+int party_bust_pct();                  // 70..140 (100 = default)
+void set_party_bust_pct(int pct);      // live update from ESC menu
+int avatar_glutes_pct();               // 85..135 (100 = default)
+void set_avatar_glutes_pct(int pct);   // live update from ESC menu
+int party_glutes_pct();                // 85..135 (100 = default)
+void set_party_glutes_pct(int pct);    // live update from ESC menu
 void note_avatar_gender(int gender);   // 0 = male, 1 = female (reported by game hook)
 int avatar_gender();                   // -1 = unknown/not in game, 0 = male, 1 = female
 

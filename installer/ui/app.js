@@ -46,6 +46,8 @@ const I18N = {
     dest_path: "Carpeta de instalación",
     browse: "Examinar",
     force_rebuild: "Forzar recompilación completa (ignorar caché)",
+    mod_unburger_install: "Instalar mod: Retraducción Unburger ES (Subtítulos)",
+    btn_install_unburger: "Instalar Retraducción ES",
     sec_pipeline: "Pipeline de Instalación (Reanudable)",
     step_extract: "1. Extraer Dump (ExeFS + RomFS)",
     step_lift: "2. Traducir Binarios ARM64 + Hooks del Port",
@@ -80,6 +82,7 @@ const I18N = {
       desc_source_path: ["Archivo .nup o carpeta", "Seleccioná tu copia dumpeada de Xenoblade Chronicles 2 (Switch 2 Edition Ver. 3.0.1)."],
       desc_dest_path: ["Carpeta de instalación", "Carpeta grabable donde se extraerá el dump, se compilará el binario nativo xc2_boot y se guardarán los shaders y partidas."],
       desc_force: ["Recompilación completa", "Por defecto el instalador reutiliza pasos ya completados en xc2-install.json. Activá esto para rehacer todo desde cero."],
+      desc_mod_unburger: ["Mod Retraducción Unburger ES", "Instala y activa automáticamente la retraducción de subtítulos al español fiel al guion japonés (parcha tu bf2.arh 3.0.1 localmente). Se puede prender o apagar luego desde la pestaña Mods."],
       desc_step_extract: ["Paso 1 · Extracción", "Extrae los módulos ejecutables (main, sdk, subsdk0..3, rtld) y el RomFS de 27.5 GB desde tu dump."],
       desc_step_lift: ["Paso 2 · Levantado ARM64", "Traduce los binarios de Switch 2 a C++ nativo y resuelve sus tablas de salto."],
       desc_step_compile: ["Paso 3 · Compilación y Enlace", "Compila en paralelo usando todos los núcleos de tu CPU y enlaza xc2_boot con el runtime Vulkan + NVIDIA NGX DLSS 4."],
@@ -148,6 +151,8 @@ const I18N = {
     dest_path: "Install folder",
     browse: "Browse",
     force_rebuild: "Force full rebuild (ignore cache)",
+    mod_unburger_install: "Install mod: Retraducción Unburger ES (Subtitles)",
+    btn_install_unburger: "Install Unburger ES",
     sec_pipeline: "Installation Pipeline (Resumable)",
     step_extract: "1. Extract Dump (ExeFS + RomFS)",
     step_lift: "2. Lift ARM64 Binaries & Apply Port Hooks",
@@ -182,6 +187,7 @@ const I18N = {
       desc_source_path: ["Dump file / folder", "Select your dumped copy of Xenoblade Chronicles 2 (Switch 2 Edition Ver. 3.0.1)."],
       desc_dest_path: ["Install folder", "Writable directory where the dump will be extracted, xc2_boot compiled, and shaders/saves stored."],
       desc_force: ["Force full rebuild", "By default completed steps in xc2-install.json are reused. Enable this to rebuild from scratch."],
+      desc_mod_unburger: ["Retraducción Unburger ES Mod", "Automatically installs and enables the Spanish subtitles retranslation mod (patches your 3.0.1 bf2.arh locally). Can be toggled anytime from the Mods tab."],
       desc_step_extract: ["Step 1 · Extraction", "Extracts Switch 2 executables (main, sdk, subsdk0..3, rtld) and the 27.5 GB RomFS from your dump."],
       desc_step_lift: ["Step 2 · ARM64 Lifting", "Lifts Switch 2 binaries to native C++ and resolves its jump tables."],
       desc_step_compile: ["Step 3 · Compile & Link", "Compiles lifted modules across all CPU threads and links xc2_boot with Vulkan + NVIDIA NGX DLSS 4."],
@@ -205,6 +211,7 @@ let lang = "es";
 let activeTab = "install";
 let sourceMode = "nup";
 let forceRebuild = false;
+let installModUnburger = true;
 let currentSettings = {};
 let settingsLoaded = false;
 let modsData = [];
@@ -338,6 +345,7 @@ function wireToggle(id, onChange) {
   });
 }
 wireToggle("toggle-force", v => { forceRebuild = v; });
+wireToggle("toggle-mod-unburger", v => { installModUnburger = v; });
 wireToggle("toggle-vsync", v => { currentSettings.vsync = v; });
 wireToggle("toggle-fps", v => { currentSettings.fps_show = v; });
 
@@ -364,11 +372,34 @@ document.getElementById("btn-apply-upd").addEventListener("click", async () => {
   await api("/api/update/apply", "POST");
 });
 
+
+async function launchGameAndClose() {
+  const tip = document.getElementById("ftr-tip");
+  tip.textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles 2..." : "Launching Xenoblade Chronicles 2...";
+  try {
+    const res = await api("/api/launch", "POST");
+    if (!res.ok) {
+      tip.textContent = res.error || "Error";
+      return;
+    }
+    if (window.__IS_WINDOWS) {
+      setTimeout(() => { api("/api/shutdown", "POST").catch(() => {}); window.close(); }, 600);
+    }
+  } catch (e) {
+    tip.textContent = String(e);
+  }
+}
+
 // Shortcut button
 document.getElementById("btn-shortcut").addEventListener("click", async () => {
   const res = await api("/api/shortcut", "POST");
   if (res.ok) {
-    document.getElementById("ftr-tip").textContent = `Shortcut created: ${res.path}`;
+    const extra = res.start_menu_path ? ` + ${res.start_menu_path}` : "";
+    document.getElementById("ftr-tip").textContent = (lang === "es")
+      ? `Acceso directo creado: ${res.path}${extra}`
+      : `Shortcut created: ${res.path}${extra}`;
+  } else if (res.error) {
+    document.getElementById("ftr-tip").textContent = res.error;
   }
 });
 
@@ -414,21 +445,19 @@ document.getElementById("btn-primary").addEventListener("click", async () => {
     await api("/api/settings", "POST", currentSettings);
     document.getElementById("ftr-tip").textContent = (lang === "es") ? "Ajustes guardados en controls.ini y nxrt.ini." : "Settings saved to controls.ini & nxrt.ini.";
   } else if (activeTab === "play") {
-    await api("/api/launch", "POST");
-    document.getElementById("ftr-tip").textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles 2..." : "Launching Xenoblade Chronicles 2...";
+    await launchGameAndClose();
   } else {
     const src = document.getElementById("input-source").value.trim();
     const dst = document.getElementById("input-dest").value.trim();
     const glang = document.getElementById("sel-glang-install").value;
     const upsc = document.getElementById("sel-upscaler-install").value;
-    const res = await api("/api/install", "POST", { source: src, mode: sourceMode, force: forceRebuild, dest: dst, game_language: glang, upscaler: upsc });
+    const res = await api("/api/install", "POST", { source: src, mode: sourceMode, force: forceRebuild, dest: dst, game_language: glang, upscaler: upsc, install_unburger: installModUnburger });
     if (!res.ok) document.getElementById("ftr-tip").textContent = res.message || "Error";
   }
 });
 
 document.getElementById("btn-secondary").addEventListener("click", async () => {
-  await api("/api/launch", "POST");
-  document.getElementById("ftr-tip").textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles 2..." : "Launching Xenoblade Chronicles 2...";
+  await launchGameAndClose();
 });
 
 document.getElementById("btn-cancel").addEventListener("click", () => api("/api/cancel", "POST"));
@@ -812,6 +841,24 @@ async function loadSaves() {
   }
 }
 
+document.getElementById("btn-mod-unburger")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btn-mod-unburger");
+  btn.disabled = true;
+  modTip(lang === "es" ? "Instalando Retraducción Unburger ES..." : "Installing Retraducción Unburger ES...");
+  try {
+    const r = await api("/api/mods/install_bundled", "POST", {});
+    if (r.ok) {
+      modTip(r.message || (lang === "es" ? "Mod Retraducción Unburger ES instalado y activo." : "Retraducción Unburger ES installed and active."));
+      await loadMods();
+    } else {
+      modTip(r.error || "Error");
+    }
+  } catch (e) {
+    modTip(String(e));
+  } finally {
+    btn.disabled = false;
+  }
+});
 document.getElementById("btn-mod-zip")?.addEventListener("click", async () => {
   const pick = await api("/api/pick", "POST", { mode: "mod_zip" });
   if (pick.ok && pick.path) {
